@@ -6,6 +6,7 @@
         org.jivesoftware.util.CookieUtils,
         org.jivesoftware.util.ParamUtils,
         org.jivesoftware.util.StringUtils,
+        org.slf4j.LoggerFactory,
         java.util.HashMap,
         java.util.List,
         java.util.Map"
@@ -24,8 +25,7 @@
 
     final Cookie csrfCookie = CookieUtils.getCookie(request, "csrf");
     final String csrfParam = ParamUtils.getParameter(request, "csrf");
-    // Values stored in "errors" are i18n keys (resolved via <fmt:message> below), except "activate" which pairs
-    // a fixed key with a non-translatable technical detail via a <fmt:param>.
+    // Values stored in "errors" are i18n keys (resolved via <fmt:message> below).
     final Map<String, String> errors = new HashMap<>();
 
     final boolean createDraft = request.getParameter("createDraft") != null;
@@ -33,7 +33,7 @@
 
     if (createDraft || activate) {
         if (csrfCookie == null || csrfParam == null || !csrfCookie.getValue().equals(csrfParam)) {
-            errors.put("csrf", "termsofservice.error.csrf");
+            errors.put("csrf", "termsofservice.error.notSaved");
         }
     }
 
@@ -67,8 +67,13 @@
                 webManager.logEvent("activated terms of service version " + version, null);
                 response.sendRedirect("termsofservice-documents.jsp?activated=true");
                 return;
+            } catch (final IllegalArgumentException e) {
+                errors.put("activate", "termsofservice.user.error.versionGone");
+            } catch (final IllegalStateException e) {
+                errors.put("activate", "termsofservice.documents.error.notDraft");
             } catch (final Exception e) {
-                errors.put("activate", e.getMessage());
+                LoggerFactory.getLogger(TermsOfServicePlugin.class).error("Unable to activate terms-of-service document version '{}'.", version, e);
+                errors.put("activate", "termsofservice.documents.error.unexpected");
             }
         }
     }
@@ -100,7 +105,7 @@
 </c:if>
 <c:if test="${not empty errors['activate']}">
     <admin:infobox type="error">
-        <fmt:message key="termsofservice.documents.error.activateFailed"><fmt:param value="${errors['activate']}"/></fmt:message>
+        <fmt:message key="termsofservice.documents.error.activateFailed"><fmt:param><fmt:message key="${errors['activate']}"/></fmt:param></fmt:message>
     </admin:infobox>
 </c:if>
 <c:if test="${not empty errors['newVersion']}">
@@ -133,7 +138,7 @@
         <c:forEach var="doc" items="${documents}">
             <tr>
                 <td><c:out value="${doc.version}"/></td>
-                <td><c:out value="${doc.status}"/></td>
+                <td><fmt:message key="termsofservice.status.${doc.status}"/></td>
                 <td>
                     <fmt:formatDate value="${doc.createdAt}" pattern="yyyy-MM-dd HH:mm" var="createdAtFmt"/>
                     <fmt:message key="termsofservice.table.dateBy"><fmt:param value="${createdAtFmt}"/><fmt:param><c:out value="${doc.createdBy}"/></fmt:param></fmt:message>
@@ -153,13 +158,13 @@
                     </a>
                     <c:if test="${doc.status eq 'DRAFT'}">
                         |
-                        <fmt:message key="termsofservice.documents.confirmActivate" var="confirmActivateMsg"><fmt:param><c:out value="${doc.version}"/></fmt:param></fmt:message>
+                        <fmt:message key="termsofservice.documents.confirmActivate" var="confirmActivateMsg"><fmt:param value="${doc.version}"/></fmt:message>
                         <fmt:message key="termsofservice.action.activate" var="activateLabel"/>
                         <form style="display:inline" action="termsofservice-documents.jsp" method="post">
                             <input type="hidden" name="csrf" value="${admin:escapeHTMLTags(csrf)}"/>
                             <input type="hidden" name="version" value="${admin:escapeHTMLTags(doc.version)}"/>
-                            <input type="submit" name="activate" value="${admin:escapeHTMLTags(activateLabel)}"
-                                   onclick="return confirm('${admin:escapeHTMLTags(confirmActivateMsg)}');"/>
+                            <input type="submit" name="activate" value="<c:out value="${activateLabel}"/>"
+                                   data-confirm="<c:out value="${confirmActivateMsg}"/>" onclick="return confirm(this.getAttribute('data-confirm'));"/>
                         </form>
                     </c:if>
                 </td>
@@ -181,7 +186,7 @@
                 <td><label for="newVersion"><fmt:message key="termsofservice.documents.newVersion.label"/></label></td>
                 <fmt:message key="termsofservice.documents.newVersion.placeholder" var="newVersionPlaceholder"/>
                 <td><input type="text" id="newVersion" name="newVersion" size="30"
-                           placeholder="${admin:escapeHTMLTags(newVersionPlaceholder)}"/></td>
+                           placeholder="<c:out value="${newVersionPlaceholder}"/>"/></td>
             </tr>
             <tr>
                 <td><label for="copyFrom"><fmt:message key="termsofservice.documents.copyFrom.label"/></label></td>
@@ -189,14 +194,14 @@
                     <select id="copyFrom" name="copyFrom">
                         <option value=""><fmt:message key="termsofservice.documents.copyFrom.blank"/></option>
                         <c:forEach var="doc" items="${documents}">
-                            <option value="${admin:escapeHTMLTags(doc.version)}"><c:out value="${doc.version}"/> (<c:out value="${doc.status}"/>)</option>
+                            <option value="${admin:escapeHTMLTags(doc.version)}"><c:out value="${doc.version}"/> (<fmt:message key="termsofservice.status.${doc.status}"/>)</option>
                         </c:forEach>
                     </select>
                 </td>
             </tr>
         </table>
         <fmt:message key="termsofservice.documents.create" var="createLabel"/>
-        <input type="submit" name="createDraft" value="${admin:escapeHTMLTags(createLabel)}"/>
+        <input type="submit" name="createDraft" value="<c:out value="${createLabel}"/>"/>
     </form>
 </admin:contentBox>
 

@@ -30,7 +30,7 @@
     final Map<String, String> errors = new HashMap<>();
     if (save) {
         if (csrfCookie == null || csrfParam == null || !csrfCookie.getValue().equals(csrfParam)) {
-            errors.put("csrf", "termsofservice.error.csrf");
+            errors.put("csrf", "termsofservice.error.notSaved");
         }
 
         final boolean enabled = ParamUtils.getBooleanParameter(request, "enabled", false);
@@ -111,9 +111,9 @@
 
 <p>
     <fmt:message key="termsofservice.settings.intro1"/>
-    <fmt:message key="termsofservice.settings.intro2"/>
-    <a href="termsofservice-documents.jsp"><fmt:message key="termsofservice.documents.title"/></a>
-    <fmt:message key="termsofservice.settings.intro3"/>
+    <fmt:message key="termsofservice.settings.intro.manage">
+        <fmt:param><a href="termsofservice-documents.jsp"><fmt:message key="termsofservice.documents.title"/></a></fmt:param>
+    </fmt:message>
 </p>
 
 <form action="termsofservice-settings.jsp" method="post">
@@ -148,12 +148,12 @@
             <tr>
                 <td><label for="announcedHost"><fmt:message key="termsofservice.settings.announce.host"/></label></td>
                 <td><input type="text" id="announcedHost" name="announcedHost" size="30"
-                           value="${admin:escapeHTMLTags(announcedHost)}" placeholder="${admin:escapeHTMLTags(hostPlaceholder)}"/></td>
+                           value="${admin:escapeHTMLTags(announcedHost)}" placeholder="<c:out value="${hostPlaceholder}"/>"/></td>
             </tr>
             <tr>
                 <td><label for="announcedPort"><fmt:message key="termsofservice.settings.announce.port"/></label></td>
                 <td><input type="text" id="announcedPort" name="announcedPort" size="6"
-                           value="${admin:escapeHTMLTags(announcedPort)}" placeholder="${admin:escapeHTMLTags(portPlaceholder)}"/></td>
+                           value="${admin:escapeHTMLTags(announcedPort)}" placeholder="<c:out value="${portPlaceholder}"/>"/></td>
             </tr>
             <tr>
                 <td><label for="announcedContextRoot"><fmt:message key="termsofservice.settings.announce.path"/></label></td>
@@ -167,7 +167,7 @@
     </admin:contentBox>
 
     <fmt:message key="termsofservice.settings.save" var="saveSettingsLabel"/>
-    <input type="submit" name="save" value="${admin:escapeHTMLTags(saveSettingsLabel)}"/>
+    <input type="submit" name="save" value="<c:out value="${saveSettingsLabel}"/>"/>
 </form>
 
 </body>
