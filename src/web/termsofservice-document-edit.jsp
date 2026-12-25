@@ -1,12 +1,11 @@
 <%@ page
     import="org.igniterealtime.openfire.plugin.termsofservice.TermsOfServicePlugin,
+        org.igniterealtime.openfire.plugin.termsofservice.admin.FormToken,
         org.igniterealtime.openfire.plugin.termsofservice.document.TosDocument,
         org.igniterealtime.openfire.plugin.termsofservice.document.TosDocumentService,
         org.igniterealtime.openfire.plugin.termsofservice.document.TosDocumentStatus,
         org.jivesoftware.openfire.XMPPServer,
-        org.jivesoftware.util.CookieUtils,
         org.jivesoftware.util.ParamUtils,
-        org.jivesoftware.util.StringUtils,
         java.util.HashMap,
         java.util.Map,
         java.util.Optional"
@@ -19,6 +18,10 @@
 <jsp:useBean id="webManager" class="org.jivesoftware.util.WebManager" />
 <%
     webManager.init(pageContext);
+
+    final boolean save = request.getParameter("save") != null;
+    // Verified before anything else is processed: a request that is refused must not change anything.
+    final boolean refused = save && !FormToken.isValid(request, "save draft");
 
     final TermsOfServicePlugin plugin = (TermsOfServicePlugin) XMPPServer.getInstance().getPluginManager().getPluginByName("Terms of Service").orElseThrow();
     final TosDocumentService documentService = plugin.getDocumentService();
@@ -36,16 +39,12 @@
     }
     TosDocument document = existing.get();
 
-    final Cookie csrfCookie = CookieUtils.getCookie(request, "csrf");
-    final String csrfParam = ParamUtils.getParameter(request, "csrf");
     // Values stored in "errors" are i18n keys (resolved via <fmt:message> below).
     final Map<String, String> errors = new HashMap<>();
 
-    final boolean save = request.getParameter("save") != null;
-    if (save) {
-        if (csrfCookie == null || csrfParam == null || !csrfCookie.getValue().equals(csrfParam)) {
-            errors.put("csrf", "termsofservice.error.csrf");
-        }
+    if (refused) {
+        errors.put("csrf", "termsofservice.error.notSaved");
+    } else if (save) {
         if (document.getStatus() != TosDocumentStatus.DRAFT) {
             errors.put("save", "termsofservice.documentEdit.notEditable"); // rendered with the status as its {0} param below
         }
@@ -58,9 +57,7 @@
         }
     }
 
-    final String csrf = StringUtils.randomString(15);
-    CookieUtils.setCookie(request, response, "csrf", csrf, -1);
-    pageContext.setAttribute("csrf", csrf);
+    pageContext.setAttribute("csrf", FormToken.get(request));
     pageContext.setAttribute("errors", errors);
     pageContext.setAttribute("document", document);
     pageContext.setAttribute("editable", document.getStatus() == TosDocumentStatus.DRAFT);

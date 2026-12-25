@@ -1,11 +1,10 @@
 <%@ page
     import="org.igniterealtime.openfire.plugin.termsofservice.TermsOfServicePlugin,
+        org.igniterealtime.openfire.plugin.termsofservice.admin.FormToken,
         org.igniterealtime.openfire.plugin.termsofservice.document.TosDocument,
         org.igniterealtime.openfire.plugin.termsofservice.document.TosDocumentService,
         org.jivesoftware.openfire.XMPPServer,
-        org.jivesoftware.util.CookieUtils,
         org.jivesoftware.util.ParamUtils,
-        org.jivesoftware.util.StringUtils,
         java.util.HashMap,
         java.util.List,
         java.util.Map"
@@ -19,22 +18,20 @@
 <%
     webManager.init(pageContext);
 
+    final boolean createDraft = request.getParameter("createDraft") != null;
+    final boolean activate = request.getParameter("activate") != null;
+    // Verified before anything else is processed: a request that is refused must not change anything.
+    final boolean refused = (createDraft || activate) && !FormToken.isValid(request, createDraft ? "create draft" : "activate version");
+
     final TermsOfServicePlugin plugin = (TermsOfServicePlugin) XMPPServer.getInstance().getPluginManager().getPluginByName("Terms of Service").orElseThrow();
     final TosDocumentService documentService = plugin.getDocumentService();
 
-    final Cookie csrfCookie = CookieUtils.getCookie(request, "csrf");
-    final String csrfParam = ParamUtils.getParameter(request, "csrf");
     // Values stored in "errors" are i18n keys (resolved via <fmt:message> below), except "activate" which pairs
     // a fixed key with a non-translatable technical detail via a <fmt:param>.
     final Map<String, String> errors = new HashMap<>();
 
-    final boolean createDraft = request.getParameter("createDraft") != null;
-    final boolean activate = request.getParameter("activate") != null;
-
-    if (createDraft || activate) {
-        if (csrfCookie == null || csrfParam == null || !csrfCookie.getValue().equals(csrfParam)) {
-            errors.put("csrf", "termsofservice.error.csrf");
-        }
+    if (refused) {
+        errors.put("csrf", "termsofservice.error.notSaved");
     }
 
     if (createDraft && errors.isEmpty()) {
@@ -75,9 +72,7 @@
 
     pageContext.setAttribute("enabled", TermsOfServicePlugin.ENABLED.getValue());
 
-    final String csrf = StringUtils.randomString(15);
-    CookieUtils.setCookie(request, response, "csrf", csrf, -1);
-    pageContext.setAttribute("csrf", csrf);
+    pageContext.setAttribute("csrf", FormToken.get(request));
     pageContext.setAttribute("errors", errors);
 
     final List<TosDocument> documents = documentService.getAll();

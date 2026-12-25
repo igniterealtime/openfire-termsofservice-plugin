@@ -1,9 +1,8 @@
 <%@ page
     import="org.igniterealtime.openfire.plugin.termsofservice.TermsOfServicePlugin,
+        org.igniterealtime.openfire.plugin.termsofservice.admin.FormToken,
         org.igniterealtime.openfire.plugin.termsofservice.UrlUtil,
-        org.jivesoftware.util.CookieUtils,
         org.jivesoftware.util.ParamUtils,
-        org.jivesoftware.util.StringUtils,
         java.util.HashMap,
         java.util.Map"
     errorPage="error.jsp"%>
@@ -17,22 +16,19 @@
 <%
     webManager.init(pageContext);
 
+    final boolean save = request.getParameter("save") != null;
+    // Verified before anything else is processed: a request that is refused must not change anything.
+    final boolean refused = save && !FormToken.isValid(request, "save settings");
+
     final TermsOfServicePlugin plugin = (TermsOfServicePlugin) XMPPServer.getInstance().getPluginManager().getPluginByName("Terms of Service").orElseThrow();
     final TosDocumentService documentService = plugin.getDocumentService();
-
-    final boolean save = request.getParameter("save") != null;
-
-    final Cookie csrfCookie = CookieUtils.getCookie(request, "csrf");
-    final String csrfParam = ParamUtils.getParameter(request, "csrf");
 
     // Values stored in "errors" are i18n keys (resolved via <fmt:message> below), not literal text, so this page
     // stays translatable.
     final Map<String, String> errors = new HashMap<>();
-    if (save) {
-        if (csrfCookie == null || csrfParam == null || !csrfCookie.getValue().equals(csrfParam)) {
-            errors.put("csrf", "termsofservice.error.csrf");
-        }
-
+    if (refused) {
+        errors.put("csrf", "termsofservice.error.notSaved");
+    } else if (save) {
         final boolean enabled = ParamUtils.getBooleanParameter(request, "enabled", false);
         final String announcedProtocol = ParamUtils.getParameter(request, "announcedProtocol", true);
         final String announcedHost = ParamUtils.getParameter(request, "announcedHost", true);
@@ -60,9 +56,7 @@
         }
     }
 
-    final String csrf = StringUtils.randomString(15);
-    CookieUtils.setCookie(request, response, "csrf", csrf, -1);
-    pageContext.setAttribute("csrf", csrf);
+    pageContext.setAttribute("csrf", FormToken.get(request));
     pageContext.setAttribute("errors", errors);
 
     pageContext.setAttribute("enabled", TermsOfServicePlugin.ENABLED.getValue());
